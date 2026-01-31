@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>فاتورة فريجات - نسخة الهاتف</title>
+    <title>فاتورة فريجات - طباعة صفحة واحدة</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -85,12 +85,12 @@
         .btn-preview { background-color: #007bff; color: white; flex: 1; }
         .btn-back { background-color: #6c757d; color: white; width: 100px; display: none; }
 
-        /* --- تصميم الفاتورة (A4 للطباعة) --- */
+        /* --- تصميم الفاتورة (للعرض والطباعة) --- */
         #invoice-preview {
             display: none;
             background-color: white;
             width: 210mm;
-            min-height: 297mm;
+            /* تم إزالة min-height الثابت لتجنب المشاكل، الارتفاع سيتحدد بالمحتوى */
             margin: 0 auto;
             padding: 15mm;
             box-sizing: border-box;
@@ -114,11 +114,39 @@
         .totals-table { width: 100%; border-collapse: collapse; font-size: 12px; }
         .totals-table td { border: 1px solid #444; padding: 5px; }
         
+        /* --- تحسينات الطباعة لصفحة واحدة --- */
         @media print {
-            body { background: white; }
+            @page {
+                size: A4;
+                margin: 0; /* إزالة هوامش الصفحة الافتراضية */
+            }
+            body { 
+                background: white; 
+                margin: 0;
+                padding: 0;
+            }
             #editor-view, .floating-bar { display: none !important; }
-            #invoice-preview { display: block !important; width: 100%; margin: 0; }
-            @page { size: A4; margin: 0; }
+            
+            #invoice-preview { 
+                display: block !important; 
+                width: 100%; 
+                margin: 0; 
+                padding: 10mm; /* تقليل الهوامش الداخلية للفاتورة */
+                box-shadow: none;
+            }
+
+            /* ضغط المسافات العمودية عند الطباعة فقط لتناسب الصفحة */
+            .header { margin-bottom: 10px; padding-bottom: 5px; }
+            .header h1 { font-size: 20px; }
+            .parties-info { margin-bottom: 10px; padding: 5px; }
+            table.items-table { margin-bottom: 10px; }
+            table.items-table th, table.items-table td { padding: 3px; }
+            .totals-section { margin-top: 10px; }
+            
+            /* منع تقسيم المحتوى */
+            .parties-info, table.items-table, .totals-section { 
+                page-break-inside: avoid; 
+            }
         }
     </style>
 </head>
@@ -151,7 +179,7 @@
         </div>
 
         <div id="products-list">
-            </div>
+        </div>
 
         <button class="btn btn-add" onclick="addNewProduct()">+ إضافة منتج آخر</button>
         
@@ -227,8 +255,7 @@
         <div style="margin-top: 20px; font-weight: bold; border-top: 1px solid #000; padding-top: 10px;">
             توقفت هذه الفاتورة على المبلغ: <span id="p-words"></span>
         </div>
-        
-        </div>
+    </div>
 
     <div class="floating-bar">
         <button class="btn btn-back" id="btn-back" onclick="showEditor()">تعديل</button>
@@ -282,7 +309,7 @@
                 const qty = parseFloat(card.querySelector('.inp-qty').value) || 0;
                 const price = parseFloat(card.querySelector('.inp-price').value) || 0;
                 
-                if(name) { // إضافة السطر فقط إذا كان هناك اسم
+                if(name) { 
                     const totalRow = qty * price;
                     totalHT += totalRow;
                     
