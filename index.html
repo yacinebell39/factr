@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>فاتورة فريجات - نسخة الهاتف</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 0;
+            padding-bottom: 90px;
+        }
+
+        /* --- واجهة الهاتف (الإدخال) --- */
+        #editor-view {
+            padding: 15px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+
+        /* تمييز البطاقة الثابتة بلون مختلف قليلاً */
+        .card.static-info {
+            background-color: #e9ecef;
+            border: 1px solid #dee2e6;
+        }
+        .static-text {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .card h3 { margin-top: 0; color: #333; font-size: 16px; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; margin-bottom: 15px;}
+
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #666; font-size: 13px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 16px; 
+            box-sizing: border-box;
+            background: #fafafa;
+            transition: 0.3s;
+        }
+        input:focus { border-color: #007bff; background: #fff; outline: none; }
+
+        .row-inputs { display: flex; gap: 10px; }
+        .row-inputs div { flex: 1; }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+        }
+        .btn-add { background-color: #e3f2fd; color: #0d6efd; border: 1px dashed #0d6efd; margin-top: 10px; }
+        .btn-delete { color: #dc3545; background: none; font-size: 20px; padding: 0; width: auto; }
+
+        /* الشريط السفلي */
+        .floating-bar {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: white;
+            padding: 15px 20px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+            display: flex; gap: 10px; z-index: 100;
+        }
+        .btn-preview { background-color: #007bff; color: white; flex: 1; }
+        .btn-back { background-color: #6c757d; color: white; width: 100px; display: none; }
+
+        /* --- تصميم الفاتورة (A4 للطباعة) --- */
+        #invoice-preview {
+            display: none;
+            background-color: white;
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 15mm;
+            box-sizing: border-box;
+            color: black;
+            font-size: 12px;
+            line-height: 1.3;
+        }
+
+        .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .header h1 { font-size: 22px; text-decoration: underline; margin: 0; }
+        
+        .parties-info { display: flex; justify-content: space-between; border: 1px solid #444; padding: 10px; margin-bottom: 20px; }
+        .seller, .buyer { width: 48%; font-size: 11px; }
+        .buyer { text-align: right; border-right: 1px solid #ccc; padding-right: 10px; }
+
+        table.items-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 20px; }
+        table.items-table th, table.items-table td { border: 1px solid #444; padding: 5px; text-align: center; }
+        table.items-table th { background: #eee; font-weight: bold; }
+        
+        .totals-section { display: flex; justify-content: space-between; align-items: flex-start; }
+        .totals-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .totals-table td { border: 1px solid #444; padding: 5px; }
+        
+        @media print {
+            body { background: white; }
+            #editor-view, .floating-bar { display: none !important; }
+            #invoice-preview { display: block !important; width: 100%; margin: 0; }
+            @page { size: A4; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="editor-view">
+        <h2 style="text-align:center; color:#444;">فاتورة جديدة</h2>
+
+        <div class="card">
+            <h3>بيانات الفاتورة</h3>
+            <div class="row-inputs">
+                <div>
+                    <label>رقم الفاتورة</label>
+                    <input type="text" id="inv-num" value="2024/1">
+                </div>
+                <div>
+                    <label>التاريخ</label>
+                    <input type="date" id="inv-date" value="2024-12-10">
+                </div>
+            </div>
+        </div>
+
+        <div class="card static-info">
+            <h3>الزبون (ثابت)</h3>
+            <div class="static-text">
+                <strong>الاسم:</strong> بلوم بوبكر<br>
+                <strong>النشاط:</strong> تاجر متنقل للمواد الغذائية<br>
+                <strong>السجل التجاري:</strong> 39/00-2766394d24
+            </div>
+        </div>
+
+        <div id="products-list">
+            </div>
+
+        <button class="btn btn-add" onclick="addNewProduct()">+ إضافة منتج آخر</button>
+        
+        <div class="card" style="margin-top: 20px;">
+            <div class="form-group">
+                <label>مبلغ الطابع (Timbre)</label>
+                <input type="number" id="stamp-val" value="0">
+            </div>
+            <div class="form-group" style="margin-top:15px;">
+                <label>المبلغ بالحروف (أكتبه يدوياً)</label>
+                <input type="text" id="words-val" placeholder="مثال: مائة وخمسون ألف دينار...">
+            </div>
+        </div>
+    </div>
+
+    <div id="invoice-preview">
+        <header class="header">
+            <h1>مركز فريجات للحفاضات و التنظيف البدني</h1>
+            <div style="margin-top:10px; font-weight:bold;">
+                فاتورة رقم: <span id="p-num"></span> &nbsp;|&nbsp; في: <span id="p-date"></span>
+            </div>
+        </header>
+
+        <div class="parties-info">
+            <div class="seller">
+                <div><strong>العنوان:</strong> حي أولاد حمد - السوق - الوادي</div>
+                <div><strong>الهاتف:</strong> 0671474941</div>
+                <div><strong>رقم السجل التجاري:</strong> 19/00-2757665A19</div>
+                <div><strong>رقم التعريف الجبائي:</strong> 18739030009218200000</div>
+                <div><strong>المادة الضريبية:</strong> 39011002181</div>
+            </div>
+            
+            <div class="buyer">
+                <div><strong>المطلوب من:</strong> بلوم بوبكر</div>
+                <div><strong>النشاط:</strong> تاجر متنقل للمواد الغذائية</div>
+                <div><strong>الرقم التعريفي الاحصائي:</strong> 500139871</div>
+                <div><strong>الرقم التعريفي الجبائي:</strong> 18339010269110703900</div>
+                <div><strong>السجل التجاري:</strong> 39/00-2766394d24</div>
+            </div>
+        </div>
+
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th width="5%">رقم</th>
+                    <th width="40%">اسم السلعة</th>
+                    <th width="10%">الكمية</th>
+                    <th width="15%">ثمن الوحدة</th>
+                    <th width="5%">الرسم</th>
+                    <th width="20%">المبلغ خارج الرسم</th>
+                </tr>
+            </thead>
+            <tbody id="p-tbody"></tbody>
+        </table>
+
+        <div class="totals-section">
+            <div style="width: 45%;">
+                <table class="totals-table">
+                    <tr><td style="background:#f0f0f0;"><strong>المجموع (HT)</strong></td><td id="p-total-ht">0.00</td></tr>
+                    <tr><td style="background:#f0f0f0;">مجموع الرسم (TVA 19%)</td><td id="p-total-tva">0.00</td></tr>
+                    <tr><td style="background:#f0f0f0;">الطابع</td><td id="p-stamp">0.00</td></tr>
+                    <tr><td style="background:#ddd; font-size:14px;"><strong>الصافي للدفع (TTC)</strong></td><td style="background:#ddd; font-weight:bold; font-size:14px;" id="p-total-ttc">0.00</td></tr>
+                </table>
+            </div>
+            <div style="width: 30%;">
+                <table class="totals-table">
+                    <tr style="background:#f0f0f0;"><th>TVA</th><th>المبلغ</th></tr>
+                    <tr><td>19%</td><td id="p-tva-box">0.00</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div style="margin-top: 20px; font-weight: bold; border-top: 1px solid #000; padding-top: 10px;">
+            توقفت هذه الفاتورة على المبلغ: <span id="p-words"></span>
+        </div>
+
+        <div style="margin-top: 40px; display: flex; justify-content: space-between;">
+            <div style="text-align: center;"><strong>طريقة الدفع:</strong><br>نقداً / Cash</div>
+            <div style="text-align: center;">
+                <strong>الختم والإمضاء</strong>
+                <div style="width: 150px; height: 80px; border: 1px dashed #999; margin-top: 10px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="floating-bar">
+        <button class="btn btn-back" id="btn-back" onclick="showEditor()">تعديل</button>
+        <button class="btn btn-preview" id="btn-action" onclick="generateAndPreview()">معاينة وطباعة PDF</button>
+    </div>
+
+    <script>
+        let productCount = 0;
+
+        function addNewProduct() {
+            productCount++;
+            const container = document.getElementById('products-list');
+            const div = document.createElement('div');
+            div.className = 'card';
+            div.id = 'card-' + productCount;
+            div.innerHTML = `
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                    <span style="font-weight:bold; color:#007bff;">#${productCount}</span>
+                    <button class="btn-delete" onclick="removeProduct(${productCount})">×</button>
+                </div>
+                <div class="form-group">
+                    <input type="text" class="inp-name" placeholder="اسم السلعة">
+                </div>
+                <div class="row-inputs" style="margin-top:10px;">
+                    <div><input type="number" class="inp-qty" placeholder="الكمية"></div>
+                    <div><input type="number" class="inp-price" placeholder="السعر"></div>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        function removeProduct(id) {
+            document.getElementById('card-' + id).remove();
+        }
+
+        function generateAndPreview() {
+            // نقل البيانات
+            document.getElementById('p-num').innerText = document.getElementById('inv-num').value;
+            document.getElementById('p-date').innerText = document.getElementById('inv-date').value;
+            document.getElementById('p-words').innerText = document.getElementById('words-val').value;
+
+            // معالجة الجدول
+            const tbody = document.getElementById('p-tbody');
+            tbody.innerHTML = '';
+            let totalHT = 0;
+            let counter = 1;
+
+            const cards = document.querySelectorAll('#products-list .card');
+            cards.forEach(card => {
+                const name = card.querySelector('.inp-name').value;
+                const qty = parseFloat(card.querySelector('.inp-qty').value) || 0;
+                const price = parseFloat(card.querySelector('.inp-price').value) || 0;
+                
+                if(name) { // إضافة السطر فقط إذا كان هناك اسم
+                    const totalRow = qty * price;
+                    totalHT += totalRow;
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${counter++}</td>
+                            <td style="text-align:right;">${name}</td>
+                            <td>${qty}</td>
+                            <td>${price.toFixed(2)}</td>
+                            <td>19%</td>
+                            <td>${totalRow.toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            // الحسابات النهائية
+            const tva = totalHT * 0.19;
+            const stamp = parseFloat(document.getElementById('stamp-val').value) || 0;
+            const ttc = totalHT + tva + stamp;
+
+            document.getElementById('p-total-ht').innerText = totalHT.toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('p-total-tva').innerText = tva.toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('p-tva-box').innerText = tva.toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('p-stamp').innerText = stamp.toFixed(2);
+            document.getElementById('p-total-ttc').innerText = ttc.toLocaleString('en-US', {minimumFractionDigits: 2});
+
+            // التبديل للعرض
+            document.getElementById('editor-view').style.display = 'none';
+            document.getElementById('invoice-preview').style.display = 'block';
+            document.getElementById('btn-back').style.display = 'block';
+            document.getElementById('btn-action').innerText = '🖨️ طباعة الآن';
+            document.getElementById('btn-action').onclick = function() { window.print(); };
+            window.scrollTo(0,0);
+        }
+
+        function showEditor() {
+            document.getElementById('editor-view').style.display = 'block';
+            document.getElementById('invoice-preview').style.display = 'none';
+            document.getElementById('btn-back').style.display = 'none';
+            document.getElementById('btn-action').innerText = 'معاينة وطباعة PDF';
+            document.getElementById('btn-action').onclick = generateAndPreview;
+        }
+
+        // إضافة أول منتج تلقائياً
+        addNewProduct();
+    </script>
+</body>
+</html>
